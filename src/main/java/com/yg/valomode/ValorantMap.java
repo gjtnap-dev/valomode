@@ -139,7 +139,12 @@ implements GiveStartKitsMap<ValorantMap> {
     private final Map<String, List<ItemStack>> kits = new HashMap<String, List<ItemStack>>();
     private final Map<UUID, Integer> credits = new HashMap<UUID, Integer>();
     private final Map<UUID, Integer> lossStreak = new HashMap<UUID, Integer>();
-    private BlockPos lobbyOrigin = null;
+    private BlockPos rangeOrigin = null;
+    private int rangeArmor = 0;
+    private final Map<UUID, Integer> rangeTargetArmor = new HashMap<UUID, Integer>();
+    private final List<BlockPos> rangeSpawns = new ArrayList<BlockPos>();
+    private final Map<BlockPos, UUID> rangeTargets = new LinkedHashMap<BlockPos, UUID>();
+    private final Map<BlockPos, Long> rangeRespawn = new HashMap<BlockPos, Long>();
     private final Map<UUID, Integer> damageDealt = new HashMap<UUID, Integer>();
     private final List<AreaData> barrierAreas = new ArrayList<AreaData>();
     private final List<AreaData> bombAreas = new ArrayList<AreaData>();
@@ -241,10 +246,6 @@ implements GiveStartKitsMap<ValorantMap> {
     }
 
     public void startGame() {
-        ValoMode.LOG.info("[Valo] startGame called - joined={}, online={}, atk={}, def={}",
-                this.getMapTeams().getJoinedPlayers().size(),
-                this.getServerLevel().players().size(),
-                this.attackers().isPresent(), this.defenders().isPresent());
         this.isStart = true;
         this.roundNumber = 0;
         this.sidesSwapped = false;
@@ -290,10 +291,10 @@ implements GiveStartKitsMap<ValorantMap> {
             // empty catch block
         }
         this.forceStop();
-        if (this.lobbyOrigin != null) {
+        if (this.rangeOrigin != null) {
             try {
                 for (PlayerData pd : this.getMapTeams().getJoinedPlayers()) {
-                    pd.getPlayer().ifPresent(this::teleportToLobby);
+                    pd.getPlayer().ifPresent(this::teleportToRange);
                 }
             }
             catch (Throwable throwable) {
@@ -643,7 +644,7 @@ implements GiveStartKitsMap<ValorantMap> {
         for (String team : List.of(TEAM_ATK, TEAM_DEF)) {
             Optional teamOpt = this.getMapTeams().getTeamByName(team);
             if (teamOpt.isEmpty() || !((BaseTeam)teamOpt.get()).hasPlayer(player.getUUID())) continue;
-            List spawns = ((BaseTeam)teamOpt.get()).getSpawnPointsData();
+            List<SpawnPointData> spawns = ((BaseTeam)teamOpt.get()).getSpawnPointsData();
             if (spawns == null || spawns.isEmpty()) break;
             SpawnPointData sp = (SpawnPointData)spawns.get(this.getServerLevel().getRandom().nextInt(spawns.size()));
             try {
@@ -753,7 +754,7 @@ implements GiveStartKitsMap<ValorantMap> {
 
     private void giveSpikeToAttacker() {
         this.attackers().ifPresent(team -> {
-            List alive = team.getLivingPlayers();
+            List<UUID> alive = team.getLivingPlayers();
             if (alive.isEmpty()) {
                 return;
             }
@@ -1260,42 +1261,6 @@ implements GiveStartKitsMap<ValorantMap> {
         this.playSpikeSound(ValoSounds.SPIKE_BEEP, this.spikePos, 4.0f, pitch);
     }
 
-    /**
-     * 开赛前把所有在线玩家拉进对局。
-     *
-     * <p>FPSMatch 的 {@code getJoinedPlayers()} 只包含已加入队伍的人，
-     * 玩家没加入时播报和分队都是空转，表现就是「命令没反应」。
-     *
-     * @return 新加入的人数
-     */
-    public int ensureAllPlayersJoined() {
-        int added = 0;
-        try {
-            BaseTeam atk = this.attackers().orElse(null);
-            BaseTeam def = this.defenders().orElse(null);
-            if (atk == null || def == null) {
-                ValoMode.LOG.warn("[Valo] ensure join skipped - teams missing");
-                return 0;
-            }
-            for (ServerPlayer p : this.getServerLevel().players()) {
-                if (p.isSpectator() || p.isCreative()) {
-                    continue;
-                }
-                if (atk.hasPlayer(p.getUUID()) || def.hasPlayer(p.getUUID())) {
-                    continue;
-                }
-                BaseTeam target = atk.getPlayerList().size() <= def.getPlayerList().size() ? atk : def;
-                target.join(p);
-                added++;
-            }
-        } catch (Throwable t) {
-            ValoMode.LOG.warn("[Valo] ensure join failed", t);
-        }
-        ValoMode.LOG.info("[Valo] ensure join -> added {} player(s), joined now {}",
-                added, this.getMapTeams().getJoinedPlayers().size());
-        return added;
-    }
-
     private void autoAssignTeams() {
         try {
             BaseTeam atk = this.attackers().orElse(null);
@@ -1508,7 +1473,7 @@ implements GiveStartKitsMap<ValorantMap> {
     }
 
     public boolean canPickAgentAnywhere(ServerPlayer player) {
-        return this.agentPickTicks > 0 || this.inLobby(player);
+        return this.agentPickTicks > 0 || this.inRange(player);
     }
 
     public String setAgent(ServerPlayer player, String agent) {
@@ -2203,8 +2168,9 @@ implements GiveStartKitsMap<ValorantMap> {
         long now = this.getServerLevel().getGameTime();
         this.updateBossBar(now);
         this.keepSpikeDropAlive();
+        this.tickRangeTargets(now);
         if (now % 10L == 0L) {
-            this.grantLobbyCredits();
+            this.grantRangeCredits();
         }
         if (now % 20L == 0L) {
             this.updateSpikeGlow();
@@ -2484,7 +2450,7 @@ implements GiveStartKitsMap<ValorantMap> {
 
     public void syncEnemyLists() {
         try {
-            List atkIds = this.attackers().map(BaseTeam::getPlayerList).orElse(List.of());
+            List<UUID> atkIds = this.attackers().map(BaseTeam::getPlayerList).orElse(List.of());
             List<UUID> defIds = this.defenders().map(BaseTeam::getPlayerList).orElse(List.of());
             for (PlayerData pd : this.getMapTeams().getJoinedPlayers()) {
                 Optional opt = pd.getPlayer();
@@ -2879,7 +2845,7 @@ implements GiveStartKitsMap<ValorantMap> {
             return;
         }
         try {
-            HashSet stillChanneling = new HashSet();
+            HashSet<UUID> stillChanneling = new HashSet<>();
             for (PlayerData pd : this.getMapTeams().getJoinedPlayers()) {
                 pd.getPlayer().ifPresent(player -> {
                     UUID id = player.getUUID();
@@ -3118,30 +3084,64 @@ implements GiveStartKitsMap<ValorantMap> {
         ValoMode.LOG.info("[Valorant] half-time reset: credits={}, ult/skills cleared", (Object)startCredits);
     }
 
-    public BlockPos lobbyOrigin() {
-        return this.lobbyOrigin;
+    public int refillPracticeAmmo(ServerPlayer player) {
+        int n = 0;
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); ++i) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty()) continue;
+            try {
+                Item item = stack.getItem();
+                if (!(item instanceof IGun)) continue;
+                IGun gun = (IGun)item;
+                gun.setMaxDummyAmmoAmount(stack, 9999);
+                gun.setDummyAmmoAmount(stack, 9999);
+                ++n;
+                continue;
+            }
+            catch (Throwable throwable) {
+                // empty catch block
+            }
+        }
+        return n;
     }
 
-    public void setLobbyOrigin(BlockPos pos) {
-        this.lobbyOrigin = pos;
+    public BlockPos rangeOrigin() {
+        return this.rangeOrigin;
     }
 
-    public boolean inLobby(Entity ent) {
-        if (this.lobbyOrigin == null || ent == null) {
+    public void setRangeOrigin(BlockPos pos) {
+        this.rangeOrigin = pos;
+    }
+
+    public List<BlockPos> rangeSpawns() {
+        return this.rangeSpawns;
+    }
+
+    public int rangeArmor() {
+        return this.rangeArmor;
+    }
+
+    public void setRangeArmor(int level) {
+        this.rangeArmor = Math.max(0, Math.min(2, level));
+    }
+
+    public boolean inRange(Entity ent) {
+        if (this.rangeOrigin == null || ent == null) {
             return false;
         }
-        return ent.blockPosition().distSqr(this.lobbyOrigin) < 9216.0;
+        return ent.blockPosition().distSqr(this.rangeOrigin) < 9216.0;
     }
 
-    private void grantLobbyCredits() {
-        if (this.lobbyOrigin == null) {
+    private void grantRangeCredits() {
+        if (this.rangeOrigin == null) {
             return;
         }
         try {
             for (PlayerData pd : this.getMapTeams().getJoinedPlayers()) {
                 ServerPlayer p;
                 Optional opt = pd.getPlayer();
-                if (opt.isEmpty() || !this.inLobby(p = (ServerPlayer)opt.get()) || this.getCredits(p.getUUID()) >= CREDIT_CAP) continue;
+                if (opt.isEmpty() || !this.inRange(p = (ServerPlayer)opt.get()) || this.getCredits(p.getUUID()) >= CREDIT_CAP) continue;
                 this.credits.put(p.getUUID(), CREDIT_CAP);
             }
         }
@@ -3150,12 +3150,137 @@ implements GiveStartKitsMap<ValorantMap> {
         }
     }
 
-    public boolean teleportToLobby(ServerPlayer player) {
-        if (this.lobbyOrigin == null) {
+    public void addRangeSpawnRaw(BlockPos pos) {
+        if (!this.rangeSpawns.contains(pos)) {
+            this.rangeSpawns.add(pos.immutable());
+        }
+    }
+
+    public boolean teleportToRange(ServerPlayer player) {
+        if (this.rangeOrigin == null) {
             return false;
         }
-        player.teleportTo(this.getServerLevel(), (double)this.lobbyOrigin.getX() + 0.5, this.lobbyOrigin.getY(), (double)this.lobbyOrigin.getZ() + 0.5, player.getYRot(), player.getXRot());
+        player.teleportTo(this.getServerLevel(), (double)this.rangeOrigin.getX() + 0.5, this.rangeOrigin.getY(), (double)this.rangeOrigin.getZ() + 0.5, player.getYRot(), player.getXRot());
         return true;
+    }
+
+    private static int rangeArmorValue(int level) {
+        return level >= 2 ? ARMOR_MAX : (level == 1 ? ARMOR_MAX / 2 : 0);
+    }
+
+    private void dressRangeTarget(Mob mob) {
+        try {
+            mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        }
+        catch (Throwable throwable) {
+            // empty catch block
+        }
+    }
+
+    public float applyRangeArmor(UUID targetId, float damage) {
+        int armor = this.rangeTargetArmor.getOrDefault(targetId, 0);
+        if (armor <= 0 || damage <= 0.0f) {
+            return damage;
+        }
+        float wantAbsorb = damage * ARMOR_ABSORB_RATE;
+        float actualAbsorb = Math.min(wantAbsorb, (float)armor);
+        this.rangeTargetArmor.put(targetId, armor - (int)Math.ceil(actualAbsorb));
+        return Math.max(0.0f, damage - actualAbsorb);
+    }
+
+    public boolean isRangeTarget(Entity ent) {
+        return ent != null && ent.getTags().contains("valo_range_target");
+    }
+
+    public String addRangeSpawn(ServerPlayer player) {
+        BlockPos pos = player.blockPosition();
+        if (!this.rangeSpawns.contains(pos)) {
+            this.rangeSpawns.add(pos.immutable());
+        }
+        return "\u9776\u4f4d\u5df2\u6dfb\u52a0: " + pos.toShortString() + "\uff08\u5171 " + this.rangeSpawns.size() + " \u4e2a\uff09";
+    }
+
+    public String clearRange() {
+        for (UUID id : this.rangeTargets.values()) {
+            Entity ent = this.getServerLevel().getEntity(id);
+            if (ent == null) continue;
+            ent.discard();
+        }
+        this.rangeTargets.clear();
+        this.rangeRespawn.clear();
+        this.rangeTargetArmor.clear();
+        int n = this.rangeSpawns.size();
+        this.rangeSpawns.clear();
+        return "\u5df2\u6e05\u7406 " + n + " \u4e2a\u9776\u4f4d";
+    }
+
+    public String spawnRangeTargets() {
+        for (BlockPos pos : this.rangeSpawns) {
+            this.spawnOneRangeTarget(pos);
+        }
+        return "\u5df2\u751f\u6210 " + this.rangeSpawns.size() + " \u4e2a\u9776\u5b50";
+    }
+
+    private void spawnOneRangeTarget(BlockPos pos) {
+        try {
+            ServerLevel level = this.getServerLevel();
+            Zombie zombie = EntityType.ZOMBIE.create(level);
+            if (zombie == null) {
+                return;
+            }
+            zombie.moveTo((double)pos.getX() + 0.5, pos.getY(), (double)pos.getZ() + 0.5, 0.0f, 0.0f);
+            zombie.setNoAi(true);
+            zombie.setSilent(true);
+            zombie.setPersistenceRequired();
+            zombie.setCustomName(Component.literal("\u9776\u5b50"));
+            zombie.setCustomNameVisible(false);
+            zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+            AttributeInstance attr = zombie.getAttribute(Attributes.MAX_HEALTH);
+            if (attr != null) {
+                attr.setBaseValue(100.0);
+            }
+            zombie.setHealth(100.0f);
+            this.dressRangeTarget(zombie);
+            zombie.addTag("valo_range_target");
+            this.rangeTargetArmor.put(zombie.getUUID(), ValorantMap.rangeArmorValue(this.rangeArmor));
+            level.addFreshEntity(zombie);
+            this.rangeTargets.put(pos, zombie.getUUID());
+        }
+        catch (Throwable t) {
+            ValoMode.LOG.warn("[Valorant] spawn range target failed", t);
+        }
+    }
+
+    private void tickRangeTargets(long now) {
+        if (this.rangeSpawns.isEmpty()) {
+            return;
+        }
+        for (BlockPos pos : this.rangeSpawns) {
+            boolean needRespawn;
+            UUID id = this.rangeTargets.get(pos);
+            if (id == null) {
+                needRespawn = true;
+            } else {
+                Entity ent = this.getServerLevel().getEntity(id);
+                boolean bl = needRespawn = ent == null || !ent.isAlive();
+                if (needRespawn && ent != null) {
+                    ent.discard();
+                    this.rangeTargets.remove(pos);
+                }
+            }
+            if (!needRespawn) {
+                this.rangeRespawn.remove(pos);
+                continue;
+            }
+            Long due = this.rangeRespawn.get(pos);
+            if (due == null) {
+                this.rangeRespawn.put(pos, now + 60L);
+                continue;
+            }
+            if (now < due) continue;
+            this.rangeRespawn.remove(pos);
+            this.spawnOneRangeTarget(pos);
+        }
     }
 
     public void addDamageDealt(UUID id, float amount) {
