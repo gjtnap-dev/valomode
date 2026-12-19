@@ -167,6 +167,25 @@ public final class ValoCommand {
             int amount = IntegerArgumentType.getInteger((CommandContext)ctx, (String)"amount");
             return ValoCommand.withMap((CommandSourceStack)ctx.getSource(), map -> map.setCredits(target.getUUID(), amount));
         }))))).then(Commands.literal("team").then(Commands.literal("join").then(Commands.argument("team", StringArgumentType.word()).executes(ctx -> ValoCommand.joinTeam((CommandSourceStack)ctx.getSource(), StringArgumentType.getString((CommandContext)ctx, (String)"team"))))));
+        // 大厅：比赛场地之外的等待区。
+        // 这里用追加的方式注册，避开上面那串被反编译器压成一行的链式调用。
+        root.then(Commands.literal("lobby")
+                .executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    boolean ok = ValoCommand.withMapResult(ctx.getSource(),
+                            m -> m.teleportToRange(sp) ? 1 : 0) > 0;
+                    return ok ? ValoCommand.succeed(ctx.getSource(), "已传送到大厅")
+                            : ValoCommand.fail(ctx.getSource(),
+                                    "尚未设置大厅，先用 /valo lobby set");
+                })
+                .then(Commands.literal("set").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    BlockPos pos = sp.blockPosition().immutable();
+                    ValoCommand.withMap(ctx.getSource(), m -> m.setRangeOrigin(pos));
+                    return ValoCommand.succeed(ctx.getSource(),
+                            "大厅原点已设为 " + pos.toShortString()
+                                    + "（进服与比赛结束后都会送回此处）");
+                })));
         dispatcher.register(root);
     }
 
