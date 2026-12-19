@@ -1,0 +1,165 @@
+# 使用手册（纯文本版，方便复制粘贴）
+
+════════════════════════════════════════════
+ ValoMode 使用手册  v0.1.0
+ MC 1.20.1 / Forge 47.4.23 / FPSMatch 1.2.5
+════════════════════════════════════════════
+
+【一、它是什么】
+
+ValoMode 给 FPSMatch 补上 valorant 游戏类型。
+FPSMatch 本体只是框架，不自带可玩模式，所以需要这个。
+
+规则：
+  · 先赢 13 回合
+  · 第 12 回合后攻守交换
+  · 每回合 30 秒买枪 + 100 秒战斗
+  · 回合间隔 7 秒
+  · 初始 800，击杀 +200，胜 +3000，负 +1900
+  · 一方全灭 → 另一方得分；时间到 → 防守方得分
+
+未实现：Spike 安放拆除、商店条目
+
+
+【二、开一局（Ascent 为例）】
+
+第 1 步  进存档
+  单人进入 "MC x VAL - Ascent, by Ommo"
+
+第 2 步  创建地图
+  站在地图一个角，F3 看坐标，然后：
+
+  /fpsm map create valorant ascent from <x1> <y1> <z1> to <x2> <y2> <z2>
+
+  from/to 是地图的对角两个坐标。
+  "ascent" 是地图名，自己起，后面都用它。
+
+第 3 步  设出生点
+  站到攻方出生点：
+  /fpsm modify game_type valorant map_name ascent spawnpoints set team_name attackers
+
+  站到守方出生点：
+  /fpsm modify game_type valorant map_name ascent spawnpoints set team_name defenders
+
+  想加多个出生点就多执行几次。
+
+第 4 步  玩家进队
+  /fpsm team join attackers @s
+  /fpsm team join defenders <玩家名>
+
+第 5 步  开始
+  /valo start
+
+
+【三、命令表】
+
+  /valo start                    开始比赛
+  /valo stop                     中止并重置
+  /valo round                    强制下一回合
+  /valo info                     看回合数 / 阶段 / 比分
+  /valo credits <玩家> <数量>     设置信用点
+
+  需要 OP 等级 2（单人开作弊即可）
+
+
+【四、一局怎么跑】
+
+  /valo start
+      |
+      v
+  BUY（30 秒，准备武器）
+      |
+      v
+  LIVE（100 秒，对战）
+      |
+      +-- 一方全灭 → 另一队得分
+      |
+      +-- 时间到   → 防守方得分
+      |
+      v
+  ROUND_END（7 秒）
+      |
+      v
+  下一回合（满血重生、清空背包，回到 BUY）
+      |
+      v
+  某队到 13 分 → 比赛结束
+
+
+【五、给队伍配置开局武器（可选）】
+
+  手里拿着要发的武器，执行：
+
+  /fpsm modify game_type valorant map_name ascent kits add team_name attackers
+
+  TaCZ 的枪械物品可以直接登记。
+  默认套件是空的，不配就是空手开局。
+
+
+【六、改规则】
+
+  编辑文件：
+  D:\mc\mods\valorant\valomode\src\main\java\com\yg\valomode\ValorantMap.java
+
+  顶部常量：
+    roundsToWin = 13        胜利分数
+    halfRounds  = 12        半场回合数
+    buySeconds  = 30        买枪阶段秒数
+    liveSeconds = 100       战斗阶段秒数
+    roundEndSeconds = 7     间场秒数
+    startCredits = 800      初始资金
+    killCredits  = 200      击杀奖励
+    winCredits   = 3000     回合胜利
+    loseCredits  = 1900     回合失败
+
+  重新编译（约 40 秒）：
+
+  $env:GRADLE_USER_HOME="D:\dsh\cache\gradle-home"
+  $env:JAVA_HOME="D:\mc\.minecraft\1.20.1 + fabric\runtime\java-runtime-gamma\windows-x64\java-runtime-gamma"
+  & "D:\dsh\downloads\gradle-8.5\bin\gradle.bat" -p D:\mc\mods\valorant\valomode build --offline
+
+  产物：build\libs\valomode-0.1.0.jar
+  复制到 mods\ 覆盖旧的即可。
+
+
+【七、常见问题】
+
+  Q: /valo start 说找不到地图
+  A: 先执行 /fpsm map create valorant ...
+     然后用 /valo info 确认能看到这张图
+
+  Q: 进不了队伍
+  A: 队名必须写 attackers 或 defenders，每队上限 5 人
+
+  Q: 回合不结束
+  A: v0.1 只有两种结束条件——一方全灭、或者 100 秒超时
+     没有 Spike 目标，所以不会因为"下包/拆包"结束
+
+  Q: 重生位置不对
+  A: 需要先设队伍出生点（第二节第 3 步）
+
+  Q: 商店打不开 / 是空的
+  A: FPSMatch 商店条目要在编辑器里手填
+     v0.1 只做了资金结算，没做商店商品
+
+
+【八、已安装的 7 张地图】
+
+  MC x VAL - Ascent, by Ommo      216 MB
+  MC x VAL - Abyss v2, by Ommo    180 MB
+  MC x VAL - Sunset, by Ommo       78 MB
+  MC x VAL - Pearl v3, by Ommo     77 MB
+  MC x VAL - Fracture, by Ommo     66 MB
+  MC x VAL - Lotus v3, by Ommo     60 MB
+  MC x VAL - Haven V2              41 MB
+
+  建议地图名：
+    ascent / abyss / sunset / pearl / fracture / lotus / haven
+
+
+【九、文件位置】
+
+  mod jar   …\versions\tacz val\mods\valomode-0.1.0.jar
+  源码      D:\mc\mods\valorant\valomode\src\main\java\com\yg\valomode\
+  构建说明  D:\mc\mods\valorant\valomode\BUILD.md
+  备份      D:\dsh\downloads\valomode\

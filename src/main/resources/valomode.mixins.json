@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.yg.valomode.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "FoodDataMixin",
+    "PlayerMixin",
+    "PlayerGlowMixin",
+    "SageBarrierMixin",
+    "PhoenixBlazeWallMixin",
+    "PhoenixHotHandsZoneMixin",
+    "ItemGlowMixin",
+    "GlowColorMixin",
+    "BulletAttackMixin"
+  ],
+  "client": [],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

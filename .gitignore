@@ -1,0 +1,49 @@
+# 构建产物
+build/
+out/
+classes/
+build_javac/
+
+# Gradle
+.gradle/
+gradle-app.setting
+.gradletasknamecache
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# 运行目录
+run/
+runs/
+
+# 日志与临时文件
+*.log
+*.log.gz
+logs/
+*.tmp
+*.bak
+*.orig
+*.orig.bak
+*.prev-bak
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 反编译/临时工作产物
+decomp/
+*.class.tmp
+
+# 依赖 jar（体积大，从游戏 mods 目录复制，不入库）
+libs/*.jar
+!libs/README.md
+
+# 注意：snapshots/ 下的 jar 快照需要提交，不要忽略
+!snapshots/*.jar

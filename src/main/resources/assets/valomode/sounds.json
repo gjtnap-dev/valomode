@@ -1,0 +1,90 @@
+{
+  "spike.plant": {
+    "sounds": [
+      {
+        "name": "valomode:spike/plant",
+        "stream": false
+      }
+    ]
+  },
+  "spike.defuse": {
+    "sounds": [
+      {
+        "name": "valomode:spike/defuse",
+        "stream": false
+      }
+    ]
+  },
+  "spike.beep": {
+    "sounds": [
+      {
+        "name": "valomode:spike/beep",
+        "stream": false
+      }
+    ]
+  },
+  "announcer.spike_planted": {
+    "sounds": [
+      {
+        "name": "valomode:announcer/spike_planted",
+        "stream": false
+      }
+    ]
+  },
+  "announcer.spike_defused": {
+    "sounds": [
+      {
+        "name": "valomode:announcer/spike_defused",
+        "stream": false
+      }
+    ]
+  },
+  "announcer.switch_sides": {
+    "sounds": [
+      {
+        "name": "valomode:announcer/switch_sides",
+        "stream": false
+      }
+    ]
+  },
+  "announcer.match_point": {
+    "sounds": [
+      {
+        "name": "valomode:announcer/match_point",
+        "stream": false
+      }
+    ]
+  },
+  "announcer.attacker_win": {
+    "sounds": [
+      {
+        "name": "valomode:announcer/attacker_win",
+        "stream": false
+      }
+    ]
+  },
+  "announcer.defender_win": {
+    "sounds": [
+      {
+        "name": "valomode:announcer/defender_win",
+        "stream": false
+      }
+    ]
+  },
+  "announcer.last_player": {
+    "sounds": [
+      {
+        "name": "valomode:announcer/last_player",
+        "stream": false
+      }
+    ]
+  },
+  "announcer.carrier_killed": {
+    "sounds": [
+      {
+        "name": "valomode:announcer/carrier_killed",
+        "stream": false
+      }
+    ]
+  }
+}

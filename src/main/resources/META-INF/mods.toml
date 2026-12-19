@@ -1,0 +1,41 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+issueTrackerURL="https://example.invalid/valomode"
+
+[[mods]]
+modId="valomode"
+version="${file.jarVersion}"
+displayName="Valorant Mode (FPSMatch)"
+authors="YG"
+description='''Valorant-style competitive round mode built on the FPSMatch framework.
+
+- Round based: first to 13 rounds wins, sides swap at halftime
+- Buy phase / live phase timers
+- Per-player credits with kill / round-end income
+- Uses FPSMatch maps, teams, spawn points and shop infrastructure
+'''
+
+[[mixins]]
+config="valomode.mixins.json"
+
+[[dependencies.valomode]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.valomode]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.valomode]]
+    modId="fpsmatch"
+    mandatory=true
+    versionRange="[1.2.5,)"
+    ordering="AFTER"
+    side="BOTH"

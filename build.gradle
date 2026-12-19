@@ -1,0 +1,59 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+version = '0.1.0'
+group = 'com.yg.valomode'
+base {
+    archivesName = 'valomode'
+}
+
+// 本机只有 JDK 21；不强制 toolchain，用 --release 17 保证字节码兼容 1.20.1
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    copyIdeResources = true
+    accessTransformers = []
+}
+
+repositories {
+    maven { url = 'https://maven.minecraftforge.net/' }
+    mavenCentral()
+    flatDir { dirs 'libs' }
+}
+
+dependencies {
+    // 与实例内运行版本一致（47.4.23），避免映射版本错位
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.23'
+    compileOnly files('libs/fpsmatch.jar')
+    compileOnly files('libs/tacz.jar')
+    compileOnly files('libs/lrtactical.jar')
+    compileOnly files('libs/valorantx.jar')
+    // Mixin（Forge 自带运行时，这里只要编译期 API）
+    compileOnly 'org.spongepowered:mixin:0.8.5'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+jar {
+    manifest {
+        attributes([
+            "Specification-Title"   : "valomode",
+            "Specification-Vendor"  : "yg",
+            "Specification-Version" : "1",
+            "Implementation-Title"  : "valomode",
+            "Implementation-Version": project.version,
+            "Implementation-Vendor" : "yg",
+            "MixinConfigs"          : "valomode.mixins.json"
+        ])
+    }
+}

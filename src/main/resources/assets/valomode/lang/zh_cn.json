@@ -1,0 +1,15 @@
+{
+  "item.valomode.spike": "爆能器",
+  "key.valomode.category": "ValoMode",
+  "key.valomode.ability1": "技能 1 (C)",
+  "key.valomode.ability2": "技能 2 (Q)",
+  "key.valomode.ability3": "技能 3 (E)",
+  "key.valomode.shop": "打开商店 (B)",
+  "key.valomode.ability4": "大招 (X)",
+  "item.valomode.energy_orb": "能量豆",
+  "key.valomode.spike": "Spike 交互（按住）",
+  "key.valomode.orb": "吸取能量球（按住）",
+  "key.valomode.spectate_prev": "观战：上一个队友",
+  "key.valomode.spectate_next": "观战：下一个队友",
+  "key.valomode.scoreboard": "记分板（按住）"
+}

@@ -1,0 +1,15 @@
+{
+  "item.valomode.spike": "Spike",
+  "key.valomode.category": "ValoMode",
+  "key.valomode.ability1": "Ability 1 (C)",
+  "key.valomode.ability2": "Ability 2 (Q)",
+  "key.valomode.ability3": "Ability 3 (E)",
+  "key.valomode.shop": "Open Shop (B)",
+  "key.valomode.ability4": "Ultimate (X)",
+  "item.valomode.energy_orb": "Energy Orb",
+  "key.valomode.spike": "Spike Interact (hold)",
+  "key.valomode.orb": "Absorb Ult Orb (hold)",
+  "key.valomode.spectate_prev": "Spectate: previous teammate",
+  "key.valomode.spectate_next": "Spectate: next teammate",
+  "key.valomode.scoreboard": "Scoreboard (hold)"
+}
