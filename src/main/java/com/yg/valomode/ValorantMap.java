@@ -473,7 +473,12 @@ implements GiveStartKitsMap<ValorantMap> {
         for (PlayerData pd : this.getMapTeams().getJoinedPlayers()) {
             pd.getPlayer().ifPresent(p -> {
                 try {
-                    this.teleportPlayerToReSpawnPoint((ServerPlayer)p);
+                    // 比赛结束：有大厅送大厅，否则回到比赛出生点
+                    if (this.rangeOrigin != null) {
+                        this.teleportToRange((ServerPlayer)p);
+                    } else {
+                        this.teleportPlayerToReSpawnPoint((ServerPlayer)p);
+                    }
                 }
                 catch (Throwable throwable) {
                     // empty catch block
