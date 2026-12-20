@@ -110,10 +110,6 @@ import org.slf4j.LoggerFactory;
 @Mod(value="valomode")
 public class ValoMode {
 
-    /** 进服后延迟送到大厅的倒计时（tick）。 */
-    private static final java.util.Map<java.util.UUID, Integer> LOBBY_QUEUE = new java.util.concurrent.ConcurrentHashMap<>();
-    /** 延迟 tick 数：等玩家完全进入世界再传送。 */
-    public static int lobbyTeleportDelay = 40;
     public static final String MODID = "valomode";
     public static final Logger LOG = LoggerFactory.getLogger((String)"ValoMode");
     public static final String SAVE_KEY = "valorant_maps";
@@ -384,57 +380,31 @@ public class ValoMode {
     }
 
     /**
-     * 玩家进入服务器时排队，延迟几秒后送到大厅。
+     * 玩家进入服务器时立即送到大厅。
      *
-     * <p>不直接传送的原因：刚登录那一瞬玩家还没加入对局，
-     * {@code checkGameHasPlayer} 返回 false，无法判断是否应该送。
+     * <p>若已设置大厅且当前没有对局进行，直接传送，不等待。
+     * 这里不依赖 {@code checkGameHasPlayer}，因为刚登录时队伍数据可能还没就绪。
      */
     @SubscribeEvent
     public void onPlayerLoggedIn(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
         try {
-            if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) {
-                LOBBY_QUEUE.put(sp.getUUID(), lobbyTeleportDelay);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    /** 每 tick 检查待送大厅的玩家。 */
-    @SubscribeEvent
-    public void onLobbyTick(net.minecraftforge.event.TickEvent.ServerTickEvent event) {
-        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) {
-            return;
-        }
-        if (LOBBY_QUEUE.isEmpty()) {
-            return;
-        }
-        try {
-            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-            if (server == null || !FPSMCore.initialized()) {
+            if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp)) {
                 return;
             }
-            var it = LOBBY_QUEUE.entrySet().iterator();
-            while (it.hasNext()) {
-                var e = it.next();
-                int left = e.getValue() - 1;
-                if (left > 0) {
-                    e.setValue(left);
+            if (!FPSMCore.initialized()) {
+                return;
+            }
+            for (ValorantMap map : FPSMCore.getInstance().getMapByClass(ValorantMap.class)) {
+                if (map.rangeOrigin() == null) {
                     continue;
                 }
-                it.remove();
-                var sp = server.getPlayerList().getPlayer(e.getKey());
-                if (sp == null) {
+                if (map.isMatchRunning()) {
                     continue;
                 }
-                for (ValorantMap map : FPSMCore.getInstance().getMapByClass(ValorantMap.class)) {
-                    if (map.rangeOrigin() == null || map.isMatchRunning()) {
-                        continue;
-                    }
-                    map.teleportToRange(sp);
-                }
+                map.teleportToRange(sp);
             }
         } catch (Throwable t) {
-            LOG.debug("[ValoMode] lobby tick failed", t);
+            LOG.debug("[ValoMode] lobby teleport on join failed", t);
         }
     }
 

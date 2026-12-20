@@ -181,10 +181,14 @@ public final class ValoCommand {
                 .then(Commands.literal("set").executes(ctx -> {
                     ServerPlayer sp = ctx.getSource().getPlayerOrException();
                     BlockPos pos = sp.blockPosition().immutable();
-                    ValoCommand.withMap(ctx.getSource(), m -> m.setRangeOrigin(pos));
+                    ValoCommand.withMap(ctx.getSource(), m -> {
+                        m.setRangeOrigin(pos);
+                        // 关键：写入存档。不调用就只在内存里，世界一关就丢。
+                        ValoMode.remember(m);
+                    });
                     return ValoCommand.succeed(ctx.getSource(),
                             "大厅原点已设为 " + pos.toShortString()
-                                    + "（进服与比赛结束后都会送回此处）");
+                                    + "（已写入存档）");
                 })));
         dispatcher.register(root);
     }
